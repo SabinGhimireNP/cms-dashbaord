@@ -51,10 +51,36 @@ class BlogAPITest(APITestCase):
             status="draft"
         )
 
-    def test_anonymous_cannot_read_management_endpoints(self):
-        self.assertEqual(self.client.get('/api/v1/blogs/').status_code, status.HTTP_401_UNAUTHORIZED)
+    def test_anonymous_public_read_and_mutation_protection(self):
+        # Public listing returns only published blogs; drafts are excluded
+        res = self.client.get('/api/v1/blogs/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['count'], 1)
+        self.assertEqual(res.data['results'][0]['title'], "Introduction to React")
+
+        # Public detail by slug or id works for published blogs
+        self.assertEqual(
+            self.client.get(f'/api/v1/blogs/{self.blog1.slug}/').status_code,
+            status.HTTP_200_OK,
+        )
+
+        # Drafts are not exposed publicly and return 404
         self.assertEqual(
             self.client.get(f'/api/v1/blogs/{self.blog2.id}/').status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+        # Anonymous mutations remain strictly protected
+        self.assertEqual(
+            self.client.post('/api/v1/blogs/', {'title': 'New'}).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        self.assertEqual(
+            self.client.put(f'/api/v1/blogs/{self.blog1.id}/', {'title': 'Edit'}).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        self.assertEqual(
+            self.client.delete(f'/api/v1/blogs/{self.blog1.id}/').status_code,
             status.HTTP_401_UNAUTHORIZED,
         )
 
@@ -158,7 +184,7 @@ class BlogAPITest(APITestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_update_keeps_published_at_and_regenerates_slug(self):
+    def test_update_keeps_published_at_and_freezes_published_slug(self):
         self.client.force_authenticate(user=self.cms_user)
         original = self.blog1.published_at
         res = self.client.put(
@@ -170,7 +196,17 @@ class BlogAPITest(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
         self.blog1.refresh_from_db()
         self.assertEqual(self.blog1.published_at, original)
-        self.assertEqual(self.blog1.slug, "introduction-to-react-19")
+        self.assertEqual(self.blog1.slug, "introduction-to-react")
+
+        # For drafts, title change regenerates the slug
+        res_draft = self.client.put(
+            f'/api/v1/blogs/{self.blog2.id}/',
+            {"title": "Draft Ideas for Next.js 15", "content": "Updated draft notes", "status": "draft"},
+            format='json',
+        )
+        self.assertEqual(res_draft.status_code, status.HTTP_200_OK, res_draft.data)
+        self.blog2.refresh_from_db()
+        self.assertEqual(self.blog2.slug, "draft-ideas-for-nextjs-15")
 
     def test_publishing_requires_author(self):
         self.client.force_authenticate(user=self.cms_user)

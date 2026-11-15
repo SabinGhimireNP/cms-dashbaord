@@ -166,13 +166,14 @@ class Blog(TimeStampModel):
     # --- Persistence ---------------------------------------------------
 
     def save(self, *args, **kwargs):
-        # Slugs are always derived from the title (same convention as Notices):
-        # generated on create and regenerated whenever the title changes.
+        # Slugs are derived from the title on initial create or when a draft title changes.
+        # Once an article is published, the slug remains frozen to preserve stable public URLs.
         title_changed = bool(self.pk is not None and self.title != self._original_title)
         base_slug = slugify(self.title) or "blog"
 
         slug_number = None
-        if not self.slug or title_changed:
+        should_regenerate = not self.slug or (title_changed and self.status == self.STATUS_DRAFT)
+        if should_regenerate:
             self.slug, slug_number = self._unique_slug(base_slug)
 
         if self.author_id:

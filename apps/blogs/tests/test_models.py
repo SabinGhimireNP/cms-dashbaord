@@ -36,6 +36,21 @@ class BlogModelTest(TestCase):
         blog.refresh_from_db()
         self.assertEqual(blog.slug, "taken-title-2")
 
+    def test_published_blog_slug_remains_stable_on_title_change(self):
+        blog = Blog.objects.create(
+            title="Original Published Title",
+            content="Article body",
+            status="published",
+        )
+        self.assertEqual(blog.slug, "original-published-title")
+
+        # Changing title on an already published blog keeps the original slug stable
+        blog.title = "Completely Altered Title Post Publication"
+        blog.save()
+        blog.refresh_from_db()
+        self.assertEqual(blog.slug, "original-published-title")
+        self.assertEqual(blog.title, "Completely Altered Title Post Publication")
+
     def test_publication_date_preserved(self):
         blog = Blog.objects.create(title="Draft to Published", content="Article text")
         self.assertIsNone(blog.published_at)

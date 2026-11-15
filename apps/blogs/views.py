@@ -7,7 +7,7 @@ from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.throttling import UserRateThrottle
 
 from apps.core.pagination import StandardPagination
@@ -15,6 +15,7 @@ from apps.core.permissions import HasModulePermission, HasPermission
 from apps.core.activity_logging import diff_snapshots, log_activity, model_snapshot
 from apps.core.media import MediaError, delete_asset
 from apps.core.publishing import TRANSITION_VERBS, check_publish_permission, publish_transition
+from apps.core.visibility import can_view_private
 from .models import Blog, SecureFilePath
 from .serializers import BlogSerializer, BlogListSerializer, BlogImageUploadSerializer
 
@@ -37,10 +38,16 @@ REFERENCE_SEARCH_RE = re.compile(rf'^{Blog.REFERENCE_PREFIX}-?(\d+)$', re.IGNORE
 class BlogListCreateView(APIView):
     permission_module = "blogs"
     parser_classes = (JSONParser,)
-    permission_classes = [IsAuthenticated, HasModulePermission("blogs")]
+
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [AllowAny()]
+        return [IsAuthenticated(), HasModulePermission("blogs")]
 
     def get(self, request):
         queryset = Blog.objects.select_related('author')
+        if not can_view_private(request, "blogs"):
+            queryset = queryset.filter(status=Blog.STATUS_PUBLISHED, published_at__isnull=False)
 
         search = request.query_params.get('search') or request.query_params.get('title')
         status_filter = request.query_params.get('status')
@@ -92,10 +99,16 @@ class BlogListCreateView(APIView):
 class BlogDetailView(APIView):
     permission_module = "blogs"
     parser_classes = (JSONParser,)
-    permission_classes = [IsAuthenticated, HasModulePermission("blogs")]
 
-    def get_object(self, pk):
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [AllowAny()]
+        return [IsAuthenticated(), HasModulePermission("blogs")]
+
+    def get_object(self, pk, public=False):
         qs = Blog.objects.select_related('author')
+        if public:
+            qs = qs.filter(status=Blog.STATUS_PUBLISHED, published_at__isnull=False)
         # Try slug first (covers numeric slugs)
         obj = qs.filter(slug=pk).first()
         if not obj and str(pk).isdigit():
@@ -105,7 +118,10 @@ class BlogDetailView(APIView):
         return obj
 
     def get(self, request, pk):
-        serializer = BlogSerializer(self.get_object(pk), context={'request': request})
+        serializer = BlogSerializer(
+            self.get_object(pk, public=not can_view_private(request, "blogs")),
+            context={'request': request}
+        )
         return Response(serializer.data)
 
     def _update(self, request, pk, partial):
