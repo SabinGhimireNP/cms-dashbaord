@@ -198,13 +198,22 @@ class CertificateVerifyView(APIView):
             return Response({"valid": False, "detail": "Enter a valid certificate ID."},
                             status=status.HTTP_400_BAD_REQUEST)
 
-        certificate = Certificate.objects.select_related('event').filter(certificate_id=parsed).first()
+        certificate = (
+            Certificate.objects
+            .select_related('event__tenure')
+            .prefetch_related('event__tenure__memberships__member')
+            .filter(certificate_id=parsed)
+            .first()
+        )
         if certificate is None:
             return Response({"valid": False, "detail": "No certificate exists with this ID."},
                             status=status.HTTP_404_NOT_FOUND)
 
         log_activity(request, action="verify", module="certificates", target_id=certificate.certificate_id,
                      target_repr=certificate.full_name, description="Certificate verified on the public website")
-        response = Response({"valid": True, "certificate": CertificateVerificationSerializer(certificate).data})
+        response = Response({
+            "valid": True,
+            "certificate": CertificateVerificationSerializer(certificate, context={"request": request}).data,
+        })
         response["Cache-Control"] = "no-store"
         return response
