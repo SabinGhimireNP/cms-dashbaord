@@ -59,7 +59,7 @@ class RBACCatalogTests(TestCase):
         "admin": {"tenures", "members", "alumni", "events", "mentors", "notices", "blogs", "certificates",
                   "papers", "activity_logs", "admin_access"},
         "cms_user": {"tenures", "members", "alumni", "events", "mentors", "notices", "blogs", "certificates", "papers"},
-        "operations": {"events", "notices", "certificates", "papers", "mentors"},
+        "operations": {"events", "notices", "blogs", "papers", "mentors"},
         "papers": {"papers"},
         "notice": {"notices"},
         "blog": {"blogs"},
@@ -102,11 +102,10 @@ class RBACCatalogTests(TestCase):
     def test_api_matrix_for_all_roles(self):
         client = APIClient()
         expectations = {
-            "/api/v1/certificates/": {"superadmin", "admin", "cms_user", "operations"},
+            "/api/v1/certificates/": {"superadmin", "admin", "cms_user"},
             "/api/v1/activity-logs/": {"superadmin", "admin"},
             "/api/v1/users/accounts/": {"superadmin", "admin"},
-            "/api/v1/blogs/": {"superadmin", "admin", "cms_user", "blog"},
-            "/api/v1/certificates/templates/": {"superadmin", "admin", "cms_user", "operations"},
+            "/api/v1/certificates/templates/": {"superadmin", "admin", "cms_user"},
         }
         for role in ROLE_DEFINITIONS:
             client.force_authenticate(make_user(role))
@@ -392,7 +391,8 @@ class PublicVisibilityTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.data["certificate"]["full_name"], "Holder")
         self.assertEqual(set(res.data["certificate"]), {"certificate_id", "full_name", "event_title",
-                                                       "is_project_completed", "issued_at"})
+                                                       "is_project_completed", "issued_at", "president_name",
+                                                       "president_signature_url"})
         self.assertNotIn("Someone Else", str(res.data))
         self.assertEqual(self.anon.get(f"/api/v1/certificates/verify/{uuid.uuid4()}/").status_code, 404)
         self.assertEqual(self.anon.get("/api/v1/certificates/verify/not-a-uuid/").status_code, 400)
@@ -503,7 +503,7 @@ class DashboardOverviewAndDuplicateTests(TestCase):
         "admin": {"tenures", "members", "alumni", "events", "mentors", "certificates", "papers", "blogs",
                   "notices", "activity_logs"},
         "cms_user": {"tenures", "members", "alumni", "events", "mentors", "certificates", "papers", "blogs", "notices"},
-        "operations": {"events", "mentors", "certificates", "papers", "notices"},
+        "operations": {"events", "mentors", "blogs", "papers", "notices"},
         "papers": {"papers"},
         "notice": {"notices"},
         "blog": {"blogs"},
@@ -533,7 +533,7 @@ class DashboardOverviewAndDuplicateTests(TestCase):
 class UploadTypeValidationTests(TestCase):
     def test_active_content_uploads_rejected(self):
         client = APIClient()
-        client.force_authenticate(make_user("operations"))
+        client.force_authenticate(make_user("cms_user"))
         bad = ContentFile(b"<script>alert(1)</script>", name="x.html")
         res = client.post("/api/v1/events/", {"title": "E", "description": "d", "date": timezone.now().isoformat(),
                                               "image": bad}, format="multipart")

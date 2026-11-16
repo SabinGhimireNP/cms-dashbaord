@@ -56,10 +56,13 @@ class PermissionCatalogTests(TestCase):
 
     def test_operations_role_permissions(self):
         self.assertTrue(has_role_permission("operations", "events", "create"))
-        self.assertTrue(has_role_permission("operations", "certificates", "create"))
+        self.assertFalse(has_role_permission("operations", "certificates", "create"))
+        self.assertFalse(has_role_permission("operations", "certificates", "view"))
         self.assertTrue(has_role_permission("operations", "papers", "create"))
         self.assertTrue(has_role_permission("operations", "notices", "create"))
-        self.assertFalse(has_role_permission("operations", "blogs", "create"))
+        self.assertTrue(has_role_permission("operations", "blogs", "create"))
+        self.assertTrue(has_role_permission("operations", "blogs", "view"))
+        self.assertFalse(has_role_permission("operations", "blogs", "delete"))
         self.assertFalse(has_role_permission("operations", "tenure", "view"))
         self.assertFalse(has_role_permission("operations", "activity_logs", "view"))
 

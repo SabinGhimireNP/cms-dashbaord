@@ -75,9 +75,12 @@ class ModuleAuthorizationIntegrationTests(TestCase):
         res = self.client.post("/api/v1/past-papers/", {"subject_name": "CSIT101"})
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
 
-        # 2. Operations user can manage events and notices, but CANNOT create blogs
+        # 2. Operations user can manage events, notices, and blogs, but CANNOT manage certificates
         self.client.force_authenticate(user=self.operations_user)
-        res = self.client.post("/api/v1/blogs/", {"title": "Forbidden Blog"})
+        res = self.client.post("/api/v1/blogs/", {"title": "Allowed Blog"})
+        self.assertNotEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+        res = self.client.post("/api/v1/certificates/", {"full_name": "Forbidden Cert"})
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
 
         res = self.client.post("/api/v1/notices/", {"title": "Allowed Notice"})

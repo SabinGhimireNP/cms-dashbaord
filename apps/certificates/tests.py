@@ -69,7 +69,7 @@ class DataPreservationAndCertificateTests(TestCase):
         self.assertIn("Django Advanced Workshop", str(cert))
 
     def test_certificate_api_authorization(self):
-        """Operations role can issue certificate; Blog role is blocked."""
+        """Operations and Blog roles are blocked; Superadmin can issue certificate."""
         payload = {
             "full_name": "Test Participant",
             "event": self.event.id,
@@ -81,8 +81,13 @@ class DataPreservationAndCertificateTests(TestCase):
         res = self.client.post("/api/v1/certificates/", payload)
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
 
-        # Operations user allowed to issue certificate
+        # Operations user blocked from issuing certificate (certificate role removed)
         self.client.force_authenticate(user=self.operations)
+        res = self.client.post("/api/v1/certificates/", payload)
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Superadmin allowed to issue certificate
+        self.client.force_authenticate(user=self.superadmin)
         res = self.client.post("/api/v1/certificates/", payload)
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
         self.assertTrue(Certificate.objects.filter(full_name="Test Participant").exists())

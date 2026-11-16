@@ -87,9 +87,9 @@ ROLE_DEFINITIONS = {
     },
     "operations": {
         "label": "Operations",
-        "description": "Events, notices, certificates, past papers, mentors, announcements and notifications.",
-        "grants": ["dashboard.all", "media.all", "events.all", "notices.all", "certificates.all",
-                   "papers.all", "mentors.all", "announcements.all"],
+        "description": "Events, notices, blogs, past papers, mentors and announcements.",
+        "grants": ["dashboard.all", "media.all", "events.all", "notices.all",
+                   *_BLOG_EDITOR_GRANTS, "papers.all", "mentors.all", "announcements.all"],
     },
     "papers": {
         "label": "Past Papers Manager",

@@ -19,7 +19,7 @@ EXPECTED_MODULES = {
     "superadmin": ALL_MODULES,
     "admin": ALL_MODULES,
     "cms_user": ALL_MODULES - {"activity_logs"},
-    "operations": {"events", "mentors", "certificates", "papers", "notices"},
+    "operations": {"events", "mentors", "blogs", "papers", "notices"},
     "papers": {"papers"},
     "notice": {"notices"},
     "blog": {"blogs"},
